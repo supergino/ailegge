@@ -178,6 +178,17 @@ export default function InfoPage() {
             momento e utilizzato solo per la conversazione in corso.
           </p>
 
+          <h3 className="mt-5 text-[16px] font-semibold">Dettatura vocale</h3>
+          <p>
+            Oltre a scrivere, puoi dettare la domanda: tocca l'icona del
+            microfono accanto al campo di input e parla in italiano. Il testo
+            viene trascritto nel campo mentre parli; tocca di nuovo il
+            microfono per fermare la dettatura, poi invia come al solito.
+            Il riconoscimento vocale usa la Web Speech API del browser e
+            richiede il permesso del microfono. Nei browser che non la
+            supportano, l'icona non viene mostrata.
+          </p>
+
           <h3 className="mt-5 text-[16px] font-semibold">Cronologia</h3>
           <p>
             Le conversazioni vengono salvate automaticamente nel tuo browser.
@@ -226,7 +237,10 @@ export default function InfoPage() {
             In **modalità Online**, IusMente cerca prima nell'indice locale
             dei codici scaricati (keyword index TF-IDF del Codice Civile e
             Penale). Se l'indice non ha risultati, interroga Tavily su
-            portali normativi (Normattiva, Gazzetta Ufficiale). In **modalità
+            fonti istituzionali italiane ed europee (Normattiva, Gazzetta
+            Ufficiale, Italgiure, Corte costituzionale, Giustizia
+            amministrativa, Parlamento e autorità indipendenti; EUR-Lex,
+            CGUE, HUDOC e Consiglio d'Europa). In **modalità
             Locale (Ollama)**, tutto avviene sul tuo computer: nessuna
             connessione internet necessaria.
           </p>

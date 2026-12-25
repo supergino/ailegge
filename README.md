@@ -98,6 +98,9 @@ e si ottiene una risposta generata dall'AI con riferimenti legali.
 ✅ Citazioni legali  
 ✅ Interfaccia web veloce  
 ✅ Design responsive  
+✅ Dettatura vocale in italiano  
+✅ Upload di documenti PDF e TXT  
+✅ 24 fonti giuridiche istituzionali (RAG)  
 ✅ Open Source  
 ✅ Facile distribuzione  
 
@@ -111,12 +114,13 @@ e si ottiene una risposta generata dall'AI con riferimenti legali.
 | **Filtro giurisdizionale** | Limita alla legge italiana sola o include UE e internazionale (TFEU, CEDU, CGUE) |
 | **Pipeline anti-allucinazioni** | Gemini genera JSON strutturato → Qwen 3.8 27B (Groq) valida (valida anche il fallback Groq) → rigenerazione automatica se vengono trovati problemi |
 | **Catena di fallback automatica** | Gemini → Groq gpt-oss-20b (veloce) → OpenRouter (3 endpoint NVIDIA `:free`: lightning, super-vl, ultra, poi il router `openrouter/free`) → NVIDIA NIM `nvidia/nemotron-3.5-super-vl-120b-a12b` (potente, ultima risorsa). Si attiva su **qualsiasi** errore di Gemini, non solo su quota esaurita |
-| **RAG su fonti giuridiche** | Tavily cerca su Normattiva, Gazzetta Ufficiale, Italgiure (e EUR-Lex) per fondare le risposte su fonti aggiornate |
+| **RAG su fonti giuridiche** | Tavily cerca su 24 fonti istituzionali italiane ed europee: Normattiva, Gazzetta Ufficiale, Italgiure, Corte costituzionale, Giustizia amministrativa, Corte dei conti, Parlamento, Camera, Senato, Presidenza della Repubblica, Ministero della Giustizia, autorità indipendenti (Garante Privacy, ANAC, AGCM, AGCOM, CONSOB, Banca d'Italia, Agenzia delle Entrate, IVASS, ARERA), EUR-Lex, CGUE, HUDOC e Consiglio d'Europa |
 | **Indice locale di codici (keyword)** | Scarica una volta il Codice Civile e Penale da Normattiva — indice TF-IDF per ricerca per parole chiave, zero dipendenze |
 | **Modalità online + indice locale** | LLM cloud (Gemini) + ricerca locale sui codici scaricati. Nessuna chiamata esterna per domande coperti dai codici |
 | **Modalità totalmente offline (Ollama)** | LLM locale (llama3.1:8b) + ricerca vettoriale. Scarica i codici una volta, funziona senza internet |
 | **Fallback automatico Ollama→Gemini** | Se Ollama non è in esecuzione, la modalità locale utilizza automaticamente Gemini con l'indice locale dei codici |
 | **Upload di documenti** | Allega file PDF o TXT (max 5 MB) per analisi potenziata dall'AI |
+| **Dettatura vocale** | Parla invece di scrivere: il microfono (Web Speech API, lingua italiana) trascrive la domanda nel campo di input. Disponibile sui browser compatibili (Chrome, Edge, Safari) |
 | **Pannello di contesto comprimibile** | Barra di riepilogo con le modalità attive, espandibile su mobile — più spazio per la chat su schermi piccoli |
 | **Link profondi a Normattiva** | I link alle fonti puntano direttamente agli articoli specifici tramite URN (Codice Civile, Codice Penale, Costituzione) |
 | **Design ispirato ad Apple** | UI con glassmorphism, supporto safe-area per iOS, tema chiaro/scuro |
@@ -428,13 +432,14 @@ Visita `/status` per verificare in tempo reale la disponibilità dei provider:
 - [x] Demo online
 - [x] UI responsive
 - [x] Ricerca AI
-- [ ] Retrieval Augmented Generation (RAG)
-- [ ] Supporto multi-modello
-- [ ] Upload PDF
+- [x] Retrieval Augmented Generation (RAG) su 24 fonti istituzionali
+- [x] Supporto multi-modello con catena di fallback
+- [x] Upload PDF e TXT
+- [x] Dettatura vocale
 - [ ] Sintesi di documenti legali
-- [ ] Cronologia chat
+- [x] Cronologia chat
 - [ ] Autenticazione
-- [ ] API
+- [x] API
 - [ ] Immagine Docker
 - [ ] Interfaccia multilingue
 
@@ -477,6 +482,7 @@ Aiuta davvero il progetto a crescere.
 
 - La cronologia delle chat è memorizzata esclusivamente nel **localStorage** del browser — nessun dato lascia il tuo dispositivo
 - I documenti caricati vengono elaborati in tempo reale e **non vengono memorizzati** sul server
+- La dettatura vocale usa la Web Speech API del browser: l'audio è gestito dal browser (e, per alcuni browser come Chrome, dal relativo servizio di riconoscimento) e **non viene inviato ai server dell'app né salvato**
 - I messaggi vengono elaborati da Google AI, Groq Cloud, NVIDIA, OpenRouter e Tavily secondo i termini di servizio di ciascun provider
 - Nella **modalità locale (Ollama)**, nessun dato lascia il tuo computer — il modello LLM e l'indice sono totalmente locali
 - I codici e gli indici scaricati sono memorizzati nella cartella `.data/` del progetto — eliminabili in qualsiasi momento dalle impostazioni
@@ -588,6 +594,9 @@ and receive an AI-generated answer with legal references.
 ✅ Legal citations  
 ✅ Fast web interface  
 ✅ Responsive design  
+✅ Italian voice dictation  
+✅ PDF and TXT document upload  
+✅ 24 official legal sources (RAG)  
 ✅ Open Source  
 ✅ Easy deployment  
 
@@ -601,12 +610,13 @@ and receive an AI-generated answer with legal references.
 | **Jurisdictional filter** | Limit to Italian law only or include EU and international (TFEU, ECHR, CJEU) |
 | **Anti-hallucination pipeline** | Gemini generates structured JSON → Qwen 3.8 27B (Groq) validates (validates also the Groq fallback) → automatic regeneration if issues found |
 | **Automatic fallback chain** | Gemini → Groq gpt-oss-20b (fast) → OpenRouter (3 NVIDIA `:free` endpoints: lightning, super-vl, ultra, then the `openrouter/free` router) → NVIDIA NIM `nvidia/nemotron-3.5-super-vl-120b-a12b` (powerful, last-resort). Triggers on **any** Gemini error, not only quota |
-| **RAG on legal sources** | Tavily searches Normattiva, Gazzetta Ufficiale, Italgiure (and EUR-Lex) to ground answers in updated sources |
+| **RAG on legal sources** | Tavily searches 24 official Italian and European sources: Normattiva, Gazzetta Ufficiale, Italgiure, Corte costituzionale, Giustizia amministrativa, Corte dei conti, Parliament, Camera, Senate, Presidency, Ministry of Justice, independent authorities (Garante Privacy, ANAC, AGCM, AGCOM, CONSOB, Banca d'Italia, Agenzia delle Entrate, IVASS, ARERA), EUR-Lex, CJEU, HUDOC and Council of Europe |
 | **Local code index (keyword)** | Download the Civil Code and Penal Code once from Normattiva — TF-IDF keyword index, zero dependencies |
 | **Online + local index mode** | Cloud LLM (Gemini) + local search on downloaded codes. No external calls for code-covered questions |
 | **Fully offline mode (Ollama)** | Local LLM (llama3.1:8b) + vector search. Download codes once, works without internet |
 | **Automatic Ollama→Gemini fallback** | If Ollama is not running, Local mode automatically uses Gemini with the local code index |
 | **Document upload** | Attach PDF or TXT files (max 5 MB) for AI-powered analysis |
+| **Voice dictation** | Speak instead of typing: the microphone button (Web Speech API, Italian language) transcribes your question into the input field. Available on supported browsers (Chrome, Edge, Safari) |
 | **Collapsible context panel** | Summary bar with active modes, expandable on mobile — more chat space on small screens |
 | **Deep linking to Normattiva** | Source links point directly to specific articles via URN (Civil Code, Penal Code, Constitution) |
 | **Apple-native design** | Glassmorphism UI, safe-area support for iOS, light/dark theme |
@@ -918,13 +928,14 @@ Navigate to `/status` to check real-time provider availability:
 - [x] Online Demo
 - [x] Responsive UI
 - [x] AI Search
-- [ ] Retrieval Augmented Generation (RAG)
-- [ ] Multi-model support
-- [ ] PDF upload
+- [x] Retrieval Augmented Generation (RAG) on 24 official sources
+- [x] Multi-model support with fallback chain
+- [x] PDF and TXT upload
+- [x] Voice dictation
 - [ ] Legal document summarization
-- [ ] Chat history
+- [x] Chat history
 - [ ] Authentication
-- [ ] API
+- [x] API
 - [ ] Docker image
 - [ ] Multi-language interface
 
@@ -967,6 +978,7 @@ It really helps the project grow.
 
 - Chat history is stored exclusively in **browser localStorage** — no data leaves your device
 - Uploaded documents are processed in real-time and **not stored** on the server
+- Voice dictation uses the browser Web Speech API: audio is handled by the browser (and, for some browsers such as Chrome, by its speech recognition service) and is **never sent to the app's servers or stored**
 - Messages are processed by Google AI, Groq Cloud, NVIDIA, OpenRouter, and Tavily according to each provider's terms of service
 - In **Local mode (Ollama)**, no data leaves your computer — the LLM and index are entirely local
 - Downloaded codes and indexes are stored in the `.data/` project folder — deletable anytime from settings

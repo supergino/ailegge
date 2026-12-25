@@ -18,6 +18,7 @@ import {
   Gavel,
   Info,
   Paperclip,
+  Mic,
   FileText,
   Cpu,
   AlertCircle,
@@ -29,7 +30,7 @@ import {
 import { GEMINI_MODEL_LABEL } from '../lib/ai-models.mjs'
 import { LEGAL_DOMAINS, normalizzaSito, legalSourceUrl } from '../lib/legal-sources.mjs'
 
-const APP_VERSION = '3.2.3'
+const APP_VERSION = '3.4.0'
 
 const DOMANDE_SUGGERITE = [
   'Spiega la responsabilità extracontrattuale',
@@ -108,6 +109,9 @@ export default function Home() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [contestoAperto, setContestoAperto] = useState(false)
   const [showIntro, setShowIntro] = useState(true)
+  const [voiceSupported, setVoiceSupported] = useState(false)
+  const [isListening, setIsListening] = useState(false)
+  const [voiceError, setVoiceError] = useState('')
 
   useEffect(() => {
     setSuggerite(shuffle(DOMANDE_SUGGERITE).slice(0, 3))
@@ -137,6 +141,87 @@ export default function Home() {
   const chatEndRef = useRef(null)
   const inputRef = useRef(null)
   const fileInputRef = useRef(null)
+  const recognitionRef = useRef(null)
+  const baseTextRef = useRef('')
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+      setVoiceSupported(Boolean(SpeechRecognition))
+    }
+    return () => {
+      try { recognitionRef.current?.abort() } catch {}
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!voiceError) return
+    const t = setTimeout(() => setVoiceError(''), 5000)
+    return () => clearTimeout(t)
+  }, [voiceError])
+
+  const fermaDettatura = () => {
+    try { recognitionRef.current?.stop() } catch {}
+  }
+
+  const toggleDettatura = () => {
+    if (isListening) {
+      fermaDettatura()
+      return
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      setVoiceError('Il riconoscimento vocale non è supportato da questo browser.')
+      return
+    }
+    setVoiceError('')
+    baseTextRef.current = input.trim()
+
+    const recognition = new SpeechRecognition()
+    recognition.lang = 'it-IT'
+    recognition.continuous = true
+    recognition.interimResults = true
+
+    recognition.onresult = (event) => {
+      let trascrizione = ''
+      for (let i = 0; i < event.results.length; i++) {
+        trascrizione += event.results[i][0].transcript
+      }
+      const base = baseTextRef.current
+      const testo = trascrizione.trim()
+      setInput(base ? (testo ? `${base} ${testo}` : base) : testo)
+    }
+
+    recognition.onerror = (event) => {
+      if (event.error === 'aborted') return
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setVoiceError('Accesso al microfono negato. Abilita il permesso nelle impostazioni del browser.')
+      } else if (event.error === 'no-speech') {
+        setVoiceError('Nessuna voce rilevata. Riprova.')
+      } else if (event.error === 'network') {
+        setVoiceError('Servizio di riconoscimento vocale non raggiungibile.')
+      } else if (event.error !== 'no-match') {
+        setVoiceError('Errore nella dettatura vocale. Riprova.')
+      }
+    }
+
+    recognition.onend = () => {
+      setIsListening(false)
+      recognitionRef.current = null
+      inputRef.current?.focus()
+    }
+
+    try {
+      recognitionRef.current = recognition
+      recognition.start()
+      setIsListening(true)
+      inputRef.current?.focus()
+    } catch {
+      recognitionRef.current = null
+      setIsListening(false)
+      setVoiceError('Impossibile avviare il microfono. Riprova.')
+    }
+  }
 
   useEffect(() => {
     const cronologiaSalvata = localStorage.getItem('iusmente_cronologia')
@@ -192,6 +277,7 @@ export default function Home() {
   }
 
   const nuovaChat = () => {
+    if (isListening) fermaDettatura()
     setMessages([])
     setInput('')
     setCronologiaAperta(false)
@@ -345,6 +431,7 @@ export default function Home() {
   const handleInvia = async (e) => {
     e.preventDefault()
     if (!input.trim() || loading || cooldown) return
+    if (isListening) fermaDettatura()
 
     const userMessage = input
     setInput('')
@@ -1090,6 +1177,9 @@ export default function Home() {
                 </button>
               </div>
             )}
+            {voiceError && (
+              <p role="status" className={`px-1 text-[12px] text-red-500`}>{voiceError}</p>
+            )}
             <div className="flex items-end gap-2">
               <div className={`flex flex-1 items-center rounded-[22px] border px-3 py-2 ${
                 isDarkMode ? 'border-white/10 bg-[#1d1d1f]' : 'border-black/[0.08] bg-white'
@@ -1132,9 +1222,28 @@ export default function Home() {
                   className={`w-full bg-transparent text-[15px] outline-none placeholder:opacity-50 ${
                     isDarkMode ? 'placeholder:text-[#86868b]' : 'placeholder:text-[#6e6e73]'
                   }`}
-                  placeholder={documentName ? 'Poni una domanda sul documento…' : 'Scrivi la tua domanda…'}
+                  placeholder={isListening ? 'Sto ascoltando…' : documentName ? 'Poni una domanda sul documento…' : 'Scrivi la tua domanda…'}
                   aria-label="Messaggio"
                 />
+                {voiceSupported && (
+                  <button
+                    type="button"
+                    onClick={toggleDettatura}
+                    disabled={loading || uploadingFile || cooldown}
+                    className={`ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all disabled:opacity-30 ${
+                      isListening
+                        ? 'bg-red-500 text-white animate-pulse'
+                        : isDarkMode
+                          ? 'text-[#86868b] hover:bg-white/10 hover:text-[#f5f5f7]'
+                          : 'text-[#6e6e73] hover:bg-black/[0.06] hover:text-[#1d1d1f]'
+                    }`}
+                    aria-label={isListening ? 'Interrompi dettatura' : 'Detta messaggio con il microfono'}
+                    aria-pressed={isListening}
+                    title={isListening ? 'Interrompi dettatura' : 'Detta messaggio'}
+                  >
+                    <Mic className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                )}
               </div>
               <button
                 type="submit"
