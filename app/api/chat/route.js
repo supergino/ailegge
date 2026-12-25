@@ -243,7 +243,7 @@ MEMORIA DELLA CONVERSAZIONE:
         const OR_BASE = { url: 'https://openrouter.ai/api/v1/chat/completions', key: process.env.OPENROUTER_API_KEY }
         // Modelli NVIDIA "open" erogati da OpenRouter come FREE ENDPOINT (senza crediti,
         // solo OPENROUTER_API_KEY). L'ordine è quello di OPENROUTER_NVIDIA_MODELS:
-        // prima i modelli fissi (lightning → super-vl → ultra), il router generico
+        // prima i modelli fissi (lightning → super-vl → nano-omni → flint), il router generico
         // "openrouter/free" resta l'ultima risorsa della catena.
         const OR_MODELS = OPENROUTER_NVIDIA_MODELS
         for (const model of OR_MODELS) {

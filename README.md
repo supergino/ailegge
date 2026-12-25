@@ -113,7 +113,7 @@ e si ottiene una risposta generata dall'AI con riferimenti legali.
 | **Modalità di risposta doppia** | Scegli tra **Tutor** (empatico, spiegazioni, quiz) o **Professore** (formale, rigoroso, livello d'esame) |
 | **Filtro giurisdizionale** | Limita alla legge italiana sola o include UE e internazionale (TFEU, CEDU, CGUE) |
 | **Pipeline anti-allucinazioni** | Gemini genera JSON strutturato → Qwen 3.8 27B (Groq) valida (valida anche il fallback Groq) → rigenerazione automatica se vengono trovati problemi |
-| **Catena di fallback automatica** | Gemini → Groq gpt-oss-20b (veloce) → OpenRouter (3 endpoint NVIDIA `:free`: lightning, super-vl, ultra, poi il router `openrouter/free`) → NVIDIA NIM `nvidia/nemotron-3.5-super-vl-120b-a12b` (potente, ultima risorsa). Si attiva su **qualsiasi** errore di Gemini, non solo su quota esaurita |
+| **Catena di fallback automatica** | Gemini → Groq gpt-oss-120b (veloce) → OpenRouter (endpoint fissi `:free`: lightning, super-vl, nano-omni, flint, poi il router `openrouter/free`) → NVIDIA NIM `nvidia/nemotron-3.5-super-vl-120b-a12b` (potente, ultima risorsa). Si attiva su **qualsiasi** errore di Gemini, non solo su quota esaurita |
 | **RAG su fonti giuridiche** | Tavily cerca su 24 fonti istituzionali italiane ed europee: Normattiva, Gazzetta Ufficiale, Italgiure, Corte costituzionale, Giustizia amministrativa, Corte dei conti, Parlamento, Camera, Senato, Presidenza della Repubblica, Ministero della Giustizia, autorità indipendenti (Garante Privacy, ANAC, AGCM, AGCOM, CONSOB, Banca d'Italia, Agenzia delle Entrate, IVASS, ARERA), EUR-Lex, CGUE, HUDOC e Consiglio d'Europa |
 | **Indice locale di codici (keyword)** | Scarica una volta il Codice Civile e Penale da Normattiva — indice TF-IDF per ricerca per parole chiave, zero dipendenze |
 | **Modalità online + indice locale** | LLM cloud (Gemini) + ricerca locale sui codici scaricati. Nessuna chiamata esterna per domande coperti dai codici |
@@ -155,64 +155,64 @@ e si ottiene una risposta generata dall'AI con riferimenti legali.
 Il sistema si basa su una **pipeline a più stadi** con RAG locale-first:
 
 **Generatori e fallback.** Gemini 3.5 Flash-Lite è il generatore primario. Se Gemini fallisce per *qualsiasi* motivo (quota esaurita, modello inesistente, errore 5xx, problema di rete), si attiva automaticamente la catena di fallback, in ordine di velocità/disponibilità:
-1. **Groq `openai/gpt-oss-20b`** — veloce (LPU), esegue anche la validazione anti-allucinazioni.
-2. **OpenRouter** — 3 endpoint NVIDIA `:free` fissi: `nvidia/nemotron-3.5-lightning:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-ultra-550b-a55b:free`, poi il router `openrouter/free` (pool gratuito, `response_format` JSON omesso) come ultima risorsa. Nessuno consuma crediti.
+1. **Groq `openai/gpt-oss-120b`** — veloce (LPU), esegue anche la validazione anti-allucinazioni.
+2. **OpenRouter** — endpoint `:free` fissi: `nvidia/nemotron-3.5-lightning:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` → `recursive/flint-v1.1:free`, poi il router `openrouter/free` (pool gratuito, `response_format` JSON omesso) come ultima risorsa. Nessuno consuma crediti.
 3. **NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b`** — modello 120B potente (NVIDIA NIM diretto): usato come ultima risorsa. Ogni richiesta di fallback ha un timeout di 30s per evitare hang.
 
 La risposta del fallback Groq viene a sua volta validata da Qwen 3.8 27B (Groq); la rigenerazione automatica resta riservata a Gemini.
 
 ```
                      ┌─────────────────────────────────────┐
-                     │          MODALITÀ ONLINE (cloud)         │
+                     │          MODALITÀ ONLINE (cloud)    │
                      ├─────────────────────────────────────┤
-                     │  Domanda dell'utente                       │
-                     │     │                                │
-                     │     ▼                                │
-                     │  ┌──────────┐  ┌──────────────────┐  │
-                     │  │ Indice  │◄─│ Indice TF-IDF     │  │
-                     │  │ Keyword │  │ Civile/Penale     │  │
-                     │  │ (prio)  │  │ (scaricato una volta)│  │
-                     │  └────┬─────┘  └──────────────────┘  │
-                     │       │                               │
+                     │  Domanda dell'utente                │
+                     │     │                               │
+                     │     ▼                               │
+                     │  ┌──────────┐  ┌──────────────────┐ │
+                     │  │ Indice  │◄─ │ Indice TF-IDF    │ │
+                     │  │ Keyword │   │ Civile/Penale    │ │
+                     │  │ (prio)  │   │ scaricato 1 volta│ │
+                     │  └────┬─────┘  └──────────────────┘ │
+                     │       │                             │
                      │  ┌────┴────┐  Se nessuna corrispondenza locale │
-                     │  ▼         ▼                          │
-                     │  Risultati ┌────────┐                   │
-                     │       │     │ Tavily │  RAG su fonti     │
-                     │       │     │ (RAG)  │  giuridiche           │
-                     │       └──┬──┘        │                   │
-                     │          │           │                   │
-                     │          ▼           ▼                   │
-                     │  ┌──────────────────────┐             │
-                     │  │ Gemini 3.5 Flash-Lite│ ← Genera      │
-                     │  │ (catena di fallback: │    risposta   │
-                     │  │  Groq→OpenRouter→NV) │             │
-                     │  └─────────┬────────────┘             │
-                     │            ▼                          │
-                     │  ┌──────────────────────┐             │
-                     │  │ Qwen 3.8 27B (Groq)  │ ← Valida      │
-                     │  │ + auto-rigenerazione │             │
-                     │  └─────────┬────────────┘             │
-                     │            ▼                          │
-                     │     Risposta + badge delle fonti          │
+                     │  ▼         ▼                        │
+                     │  Risultati ┌────────┐               │
+                     │       │     │ Tavily │  RAG su fonti│
+                     │       │     │ (RAG)  │  giur        │
+                     │       └──┬──┘        │              │
+                     │          │           │              │
+                     │          ▼                          │
+                     │  ┌──────────────────────┐           │
+                     │  │ Gemini 3.5 Flash-Lite│ ← Genera  │
+                     │  │ (catena di fallback: │  risposta │
+                     │  │  Groq→OpenRouter→NV) │           │
+                     │  └─────────┬────────────┘           │
+                     │            ▼                        │
+                     │  ┌──────────────────────┐           │
+                     │  │ Qwen 3.8 27B (Groq)  │ ← Valida  │
+                     │  │ + auto-rigenerazione │           │
+                     │  └─────────┬────────────┘           │
+                     │            ▼                        │
+                     │     Risposta + badge delle fonti    │
                      ├─────────────────────────────────────┤
-                     │          MODALITÀ LOCALE (Ollama)          │
+                     │          MODALITÀ LOCALE (Ollama)   │
                      ├─────────────────────────────────────┤
-                     │  Domanda dell'utente                       │
-                     │     │                                │
-                     │     ▼                                │
-                     │  ┌──────────┐  ┌───────────────┐     │
-                     │  │ Store   │  │ Indice Keyword │     │
-                     │  │ Vettoriale│  │ (TF-IDF)      │     │
-                     │  │ (Ollama) │  │ (fallback)     │     │
-                     │  └────┬─────┘  └───────────────┘     │
-                     │       ▼                               │
-                     │  ┌──────────────┐                     │
-                     │  │ Ollama       │ ← Generazione locale  │
-                     │  │ llama3.1:8b  │   (→Gemini fallback   │
-                     │  │              │    se Ollama down)  │
-                     │  └──────┬───────┘                     │
-                     │         ▼                             │
-                     │     Risposta + badge del modello        │
+                     │  Domanda dell'utente                │
+                     │     │                               │
+                     │     ▼                               │
+                     │  ┌──────────┐  ┌───────────────┐    │
+                     │  │ Store    │  │ Indice Keyword│    │
+                     │  │Vettoriale│  │ (TF-IDF)      │    │
+                     │  │ (Ollama) │  │ (fallback)    │    │
+                     │  └────┬─────┘  └───────────────┘    │
+                     │       ▼                             │
+                     │  ┌──────────────┐                   │
+                     │  │ Ollama       │ ← Generazione locale  
+                     │  │ llama3.1:8b  │   (→Gemini fallback   
+                     │  │              │   se Ollama down) │
+                     │  └──────┬───────┘                   │
+                     │         ▼                           │
+                     │     Risposta + badge del modello    │
                      └─────────────────────────────────────┘
 ```
 
@@ -259,7 +259,7 @@ cp .env.example .env.local
 | Variabile | Obbligatorio | Servizio | Ottenibile da |
 |---|---|---|---|
 | `GEMINI_API_KEY` | ✅ | Google Gemini (generatore primario) | [ai.google.dev](https://ai.google.dev) |
-| `GROQ_API_KEY` | ❌* | Groq (validatore Qwen 3.8 27B + fallback gpt-oss-20b) | [console.groq.com](https://console.groq.com) |
+| `GROQ_API_KEY` | ❌* | Groq (validatore Qwen 3.8 27B + fallback gpt-oss-120b) | [console.groq.com](https://console.groq.com) |
 | `NVIDIA_API_KEY` | ❌* | NVIDIA (fallback intermedio) | [build.nvidia.com](https://build.nvidia.com) |
 | `OPENROUTER_API_KEY` | ❌* | OpenRouter (fallback estremo) | [openrouter.ai/keys](https://openrouter.ai/keys) |
 | `TAVILY_API_KEY` | ❌* | Tavily (RAG search) | [tavily.com](https://tavily.com) |
@@ -327,7 +327,7 @@ Nessuna installazione richiesta.
 | Linguaggio | JavaScript (nessun TypeScript) |
 | UI | React 18, Tailwind CSS 3, Lucide React |
 | AI primaria | Google Gemini 3.5 Flash-Lite (`@google/genai`) |
-| AI di fallback veloce | OpenAI gpt-oss-20b (Groq Cloud) |
+| AI di fallback veloce | OpenAI gpt-oss-120b (Groq Cloud) |
 | Fallback sempre disponibile | OpenRouter `openrouter/free` (router automatico, nessun credito) |
 | AI potente (ultima risorsa) | `nvidia/nemotron-3.5-super-vl-120b-a12b` (NVIDIA API, cold-start ottimizzato) |
 | AI locale | Ollama — `llama3.1:8b` (configurabile) |
@@ -609,7 +609,7 @@ and receive an AI-generated answer with legal references.
 | **Dual response mode** | Choose between **Tutor** (empathetic, explanations, quizzes) or **Professore** (formal, rigorous, exam-level) |
 | **Jurisdictional filter** | Limit to Italian law only or include EU and international (TFEU, ECHR, CJEU) |
 | **Anti-hallucination pipeline** | Gemini generates structured JSON → Qwen 3.8 27B (Groq) validates (validates also the Groq fallback) → automatic regeneration if issues found |
-| **Automatic fallback chain** | Gemini → Groq gpt-oss-20b (fast) → OpenRouter (3 NVIDIA `:free` endpoints: lightning, super-vl, ultra, then the `openrouter/free` router) → NVIDIA NIM `nvidia/nemotron-3.5-super-vl-120b-a12b` (powerful, last-resort). Triggers on **any** Gemini error, not only quota |
+| **Automatic fallback chain** | Gemini → Groq gpt-oss-120b (fast) → OpenRouter (fixed `:free` endpoints: lightning, super-vl, nano-omni, flint, then the `openrouter/free` router) → NVIDIA NIM `nvidia/nemotron-3.5-super-vl-120b-a12b` (powerful, last-resort). Triggers on **any** Gemini error, not only quota |
 | **RAG on legal sources** | Tavily searches 24 official Italian and European sources: Normattiva, Gazzetta Ufficiale, Italgiure, Corte costituzionale, Giustizia amministrativa, Corte dei conti, Parliament, Camera, Senate, Presidency, Ministry of Justice, independent authorities (Garante Privacy, ANAC, AGCM, AGCOM, CONSOB, Banca d'Italia, Agenzia delle Entrate, IVASS, ARERA), EUR-Lex, CJEU, HUDOC and Council of Europe |
 | **Local code index (keyword)** | Download the Civil Code and Penal Code once from Normattiva — TF-IDF keyword index, zero dependencies |
 | **Online + local index mode** | Cloud LLM (Gemini) + local search on downloaded codes. No external calls for code-covered questions |
@@ -651,8 +651,8 @@ and receive an AI-generated answer with legal references.
 The system is built on a **multi-stage pipeline** with local-first RAG:
 
 **Generators and fallback.** Gemini 3.5 Flash-Lite is the primary generator. If Gemini fails for *any* reason (quota exhausted, model nonexistent, 5xx error, network issue), the fallback chain triggers automatically, in order of speed/availability:
-1. **Groq `openai/gpt-oss-20b`** — fast (LPU), also performs anti-hallucination validation.
-2. **OpenRouter** — 3 fixed NVIDIA `:free` endpoints: `nvidia/nemotron-3.5-lightning:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-ultra-550b-a55b:free`, then the `openrouter/free` router (free pool, `response_format` JSON omitted) as last resort. None consume credits.
+1. **Groq `openai/gpt-oss-120b`** — fast (LPU), also performs anti-hallucination validation.
+2. **OpenRouter** — fixed `:free` endpoints: `nvidia/nemotron-3.5-lightning:free` → `nvidia/nemotron-3.5-super-vl:free` → `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` → `recursive/flint-v1.1:free`, then the `openrouter/free` router (free pool, `response_format` JSON omitted) as last resort. None consume credits.
 3. **NVIDIA `nvidia/nemotron-3.5-super-vl-120b-a12b`** — powerful 120B model (direct NVIDIA NIM) → used as last resort. Each fallback request has a 30s timeout to avoid hanging.
 
 The Groq fallback response is itself validated by Qwen 3.8 27B (Groq); automatic regeneration is reserved for Gemini.
@@ -755,7 +755,7 @@ cp .env.example .env.local
 | Variable | Required | Service | Get it at |
 |---|---|---|---|
 | `GEMINI_API_KEY` | ✅ | Google Gemini (primary generator) | [ai.google.dev](https://ai.google.dev) |
-| `GROQ_API_KEY` | ❌* | Groq (validatore Qwen 3.8 27B + fallback gpt-oss-20b) | [console.groq.com](https://console.groq.com) |
+| `GROQ_API_KEY` | ❌* | Groq (validatore Qwen 3.8 27B + fallback gpt-oss-120b) | [console.groq.com](https://console.groq.com) |
 | `NVIDIA_API_KEY` | ❌* | NVIDIA (intermediate fallback) | [build.nvidia.com](https://build.nvidia.com) |
 | `OPENROUTER_API_KEY` | ❌* | OpenRouter (extreme fallback) | [openrouter.ai/keys](https://openrouter.ai/keys) |
 | `TAVILY_API_KEY` | ❌* | Tavily (RAG search) | [tavily.com](https://tavily.com) |
@@ -823,7 +823,7 @@ No installation required.
 | Language | JavaScript (no TypeScript) |
 | UI | React 18, Tailwind CSS 3, Lucide React |
 | Primary AI | Google Gemini 3.5 Flash-Lite (`@google/genai`) |
-| Fast fallback AI | OpenAI gpt-oss-20b (Groq Cloud) |
+| Fast fallback AI | OpenAI gpt-oss-120b (Groq Cloud) |
 | Always-available fallback | OpenRouter `openrouter/free` (auto-router, no credits) |
 | Powerful fallback AI (last-resort) | `nvidia/nemotron-3.5-super-vl-120b-a12b` (NVIDIA API, cold-start ottimizzato) |
 | Local AI | Ollama — `llama3.1:8b` (configurable) |
