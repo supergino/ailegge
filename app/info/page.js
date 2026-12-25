@@ -1,6 +1,7 @@
 import pkg from '../../package.json'
 import Link from 'next/link'
 import { GEMINI_MODEL_LABEL } from '../../lib/ai-models.mjs'
+import { LEGAL_SOURCES } from '../../lib/legal-sources.mjs'
 
 export const metadata = {
   title: 'Informazioni — IusMente',
@@ -249,6 +250,44 @@ export default function InfoPage() {
             con il nome del riferimento (es. "Art. 2043 c.c.") e il portale
             di riferimento. Cliccando su una fonte puoi approfondire.
           </p>
+        </Section>
+
+        {/* ==================== FONTI ==================== */}
+        <Section title="Fonti utilizzate">
+          <p>
+            Le ricerche RAG (Tavily) e il campo fonti delle risposte usano
+            esclusivamente fonti istituzionali: {LEGAL_SOURCES.length} portali
+            ufficiali in totale ({LEGAL_SOURCES.filter(s => s.ambito === 'italia').length}{' '}
+            italiani e {LEGAL_SOURCES.filter(s => s.ambito === 'europa').length}{' '}
+            europei). Con il filtro <strong>Solo Italia</strong> vengono usate
+            solo le fonti italiane; con <strong>Includi UE e internazionale</strong>{' '}
+            anche quelle europee.
+          </p>
+          {[
+            { ambito: 'italia', titolo: 'Italia' },
+            { ambito: 'europa', titolo: 'Unione europea e Consiglio d\'Europa' },
+          ].map(({ ambito, titolo }) => (
+            <div key={ambito} className="mt-4">
+              <h3 className="text-[16px] font-semibold">{titolo}</h3>
+              <ul className="mt-2 space-y-1.5 pl-5 list-disc">
+                {LEGAL_SOURCES.filter(s => s.ambito === ambito).map(s => (
+                  <li key={s.id}>
+                    <a
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-medium text-[#0071e3] hover:underline"
+                    >
+                      {s.nome}
+                    </a>{' '}
+                    <span className="font-mono text-[12px] text-[#86868b]">({s.id})</span>
+                    {' — '}
+                    <span>{s.descrizione}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </Section>
 
         {/* ==================== PRIVACY ==================== */}
