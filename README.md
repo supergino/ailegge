@@ -4,7 +4,7 @@
 
 ### Assistente Legale basato su Intelligenza Artificiale per le leggi e i regolamenti italiani
 
-Consulta la normativa italiana utilizzando l'Intelligenza Artificiale.
+Consulta la normativa italiana utilizzando l'Intelligenza Artificiale. 
 
 <p>
 
